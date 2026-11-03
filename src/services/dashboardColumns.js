@@ -4,7 +4,7 @@ import RowActions from '../components/Dashboard/RowActions'
 
 const formatValueList = (value) => (Array.isArray(value) ? value.join(', ') : value)
 
-export const getDashboardColumns = ({ onView, onEdit }) => [
+export const getDashboardColumns = ({ onView, onEdit, onDelete }) => [
   {
     field: 'email',
     headerName: 'User Email',
@@ -64,13 +64,13 @@ export const getDashboardColumns = ({ onView, onEdit }) => [
     field: 'action',
     headerName: 'Action',
     flex: 0.8,
-    minWidth: 110,
+    minWidth: 120,
     sortable: false,
     filterable: false,
     disableColumnMenu: true,
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) =>
-      createElement(RowActions, { row: params.row, rowLabel: params.row.email, onView, onEdit }),
+      createElement(RowActions, { row: params.row, rowLabel: params.row.email, onView, onEdit, onDelete }),
   },
 ]

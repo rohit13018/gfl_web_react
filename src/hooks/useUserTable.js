@@ -148,6 +148,9 @@ const useUserTable = () => {
     })
   }, [allUsers, filters, searchTerm])
 
+  // Deleting the only row on the last page would otherwise strand the grid on an empty page.
+  const lastPage = Math.max(0, Math.ceil(rows.length / paginationModel.pageSize) - 1)
+
   return {
     rows,
     rowCount: rows.length,
@@ -160,7 +163,8 @@ const useUserTable = () => {
     filterOptions,
     setFilter,
     clearFilters,
-    paginationModel,
+    paginationModel:
+      paginationModel.page > lastPage ? { ...paginationModel, page: lastPage } : paginationModel,
     setPaginationModel,
     addUser,
     updateUser,

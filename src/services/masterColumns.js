@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import StatusChip from '../components/Dashboard/StatusChip'
 import RowActions from '../components/Dashboard/RowActions'
 
-// Rows arrive pre-sorted (newest first) and numbered, so sorting is off to keep Sr. No. in order.
-export const getMasterColumns = ({ onEdit }) => [
+// useMasterTable sorts and numbers the rows, so Sr. No. stays in order and isn't sortable itself.
+export const getMasterColumns = ({ onEdit, onDelete }) => [
   {
     field: 'srNo',
     headerName: 'Sr. No.',
@@ -16,21 +16,21 @@ export const getMasterColumns = ({ onEdit }) => [
     headerName: 'Category Type',
     flex: 1,
     minWidth: 150,
-    sortable: false,
+    sortable: true,
   },
   {
     field: 'name',
     headerName: 'Category Name',
     flex: 1,
     minWidth: 180,
-    sortable: false,
+    sortable: true,
   },
   {
     field: 'status',
     headerName: 'Status',
     flex: 0.75,
     minWidth: 100,
-    sortable: false,
+    sortable: true,
     renderCell: (params) => createElement(StatusChip, { status: params.value }),
   },
   {
@@ -44,6 +44,6 @@ export const getMasterColumns = ({ onEdit }) => [
     align: 'center',
     headerAlign: 'center',
     renderCell: (params) =>
-      createElement(RowActions, { row: params.row, rowLabel: params.row.name, onEdit }),
+      createElement(RowActions, { row: params.row, rowLabel: params.row.name, onEdit, onDelete }),
   },
 ]

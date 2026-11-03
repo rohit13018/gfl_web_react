@@ -15,10 +15,12 @@ import NoRowsOverlay from '../../components/Dashboard/NoRowsOverlay'
 import UserFormModal from '../../components/Dashboard/UserFormModal'
 import MasterTableToolbar from '../../components/Dashboard/MasterTableToolbar'
 import MasterFormModal from '../../components/Dashboard/MasterFormModal'
+import DeleteConfirmModal from '../../components/Dashboard/DeleteConfirmModal'
 import { getDashboardColumns } from '../../services/dashboardColumns'
 import { getMasterColumns } from '../../services/masterColumns'
 import useUserTable from '../../hooks/useUserTable'
 import useMasterTable from '../../hooks/useMasterTable'
+import useMagicDeleteKey from '../../hooks/useMagicDeleteKey'
 import { theme, mq } from '../../styles/theme'
 import { pageBackground } from '../../styles/backgroundStyles'
 
@@ -187,6 +189,7 @@ const Dashboard = ({ view = 'users' }) => {
     setPaginationModel,
     addUser,
     updateUser,
+    deleteUser,
   } = useUserTable()
   const masterTable = useMasterTable()
 
@@ -199,6 +202,11 @@ const Dashboard = ({ view = 'users' }) => {
   const [selectedMaster, setSelectedMaster] = useState(null)
   const [isSubmittingMaster, setIsSubmittingMaster] = useState(false)
   const [masterFormError, setMasterFormError] = useState('')
+
+  const isDeleteEnabled = useMagicDeleteKey(view)
+  const [deleteTarget, setDeleteTarget] = useState(null) // { title, description, errorMessage, remove }
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   const handleOpenAddUser = () => {
     setUserFormError('')
@@ -279,6 +287,57 @@ const Dashboard = ({ view = 'users' }) => {
     }
   }
 
+  // The target carries its own remove call, so confirming always deletes from the table
+  // it was opened on, even if the view changes behind the modal.
+  const openDeleteConfirm = (target) => {
+    setDeleteError('')
+    setDeleteTarget(target)
+  }
+
+  const handleDeleteUser = (row) => {
+    openDeleteConfirm({
+      title: 'Delete User',
+      description: (
+        <>
+          Delete <strong>{row.email}</strong>?
+        </>
+      ),
+      errorMessage: 'Unable to delete user. Please try again.',
+      remove: () => deleteUser(row._id),
+    })
+  }
+
+  const handleDeleteMaster = (row) => {
+    openDeleteConfirm({
+      title: 'Delete Master',
+      description: (
+        <>
+          Delete <strong>{row.name}</strong> from {row.typeLabel}?
+        </>
+      ),
+      errorMessage: 'Unable to delete master. Please try again.',
+      remove: () => masterTable.deleteMaster(row._id),
+    })
+  }
+
+  const handleCloseDelete = () => {
+    if (isDeleting) return
+    setDeleteTarget(null)
+  }
+
+  const handleConfirmDelete = async () => {
+    setIsDeleting(true)
+    setDeleteError('')
+    try {
+      await deleteTarget.remove()
+      setDeleteTarget(null)
+    } catch {
+      setDeleteError(deleteTarget.errorMessage)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   const handleCardSelect = (key) => {
     const next = key === 'total' || filters.card === key ? '' : key
     setFilter('card', next)
@@ -287,9 +346,13 @@ const Dashboard = ({ view = 'users' }) => {
   const columns = getDashboardColumns({
     onView: handleViewUser,
     onEdit: handleEditUser,
+    onDelete: isDeleteEnabled ? handleDeleteUser : undefined,
   })
 
-  const masterColumns = getMasterColumns({ onEdit: handleEditMaster })
+  const masterColumns = getMasterColumns({
+    onEdit: handleEditMaster,
+    onDelete: isDeleteEnabled ? handleDeleteMaster : undefined,
+  })
 
   return (
     <MainLayout>
@@ -379,6 +442,9 @@ const Dashboard = ({ view = 'users' }) => {
                     rows={masterTable.rows}
                     columns={masterColumns}
                     getRowId={(row) => row._id}
+                    sortingMode="server"
+                    sortModel={masterTable.sortModel}
+                    onSortModelChange={masterTable.onSortModelChange}
                     paginationModel={masterTable.paginationModel}
                     onPaginationModelChange={masterTable.setPaginationModel}
                     pageSizeOptions={[10, 25, 50]}
@@ -422,6 +488,17 @@ const Dashboard = ({ view = 'users' }) => {
           onSubmit={handleSubmitMaster}
           isSubmitting={isSubmittingMaster}
           error={masterFormError}
+        />
+      )}
+
+      {deleteTarget && (
+        <DeleteConfirmModal
+          title={deleteTarget.title}
+          description={deleteTarget.description}
+          onClose={handleCloseDelete}
+          onConfirm={handleConfirmDelete}
+          isDeleting={isDeleting}
+          error={deleteError}
         />
       )}
     </MainLayout>

@@ -3,10 +3,12 @@ import PropTypes from 'prop-types'
 import IconButton from '@mui/material/IconButton'
 import viewIcon from '../../assets/icons/view-icon 1.svg'
 import editIcon from '../../assets/icons/edit-icon 1.svg'
+import deleteIcon from '../../assets/icons/delete-icon 1.svg'
 
 const ACTIONS = [
   { key: 'view', icon: viewIcon, label: 'View' },
   { key: 'edit', icon: editIcon, label: 'Edit' },
+  { key: 'delete', icon: deleteIcon, label: 'Delete' },
 ]
 
 const Wrapper = styled.div`
@@ -19,8 +21,8 @@ const Wrapper = styled.div`
 `
 
 // Renders only the actions whose handler is passed; `rowLabel` names the row for screen readers.
-const RowActions = ({ row, rowLabel, onView, onEdit }) => {
-  const handlers = { view: onView, edit: onEdit }
+const RowActions = ({ row, rowLabel, onView, onEdit, onDelete }) => {
+  const handlers = { view: onView, edit: onEdit, delete: onDelete }
 
   return (
     <Wrapper>
@@ -43,6 +45,7 @@ RowActions.propTypes = {
   rowLabel: PropTypes.string,
   onView: PropTypes.func,
   onEdit: PropTypes.func,
+  onDelete: PropTypes.func,
 }
 
 export default RowActions

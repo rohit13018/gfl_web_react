@@ -3,6 +3,9 @@ import masterService, { formatMasterType, getMasterName } from '../services/mast
 
 const byNewest = (a, b) => new Date(b.createdAt ?? 0) - new Date(a.createdAt ?? 0)
 
+// Ignores case and orders embedded numbers naturally ("Plant 2" before "Plant 10").
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+
 // Newest first so a freshly added master lands on page one.
 const toRows = (records) =>
   [...records].sort(byNewest).map((record) => ({
@@ -12,7 +15,7 @@ const toRows = (records) =>
     status: record.isActive === false ? 'Inactive' : 'Active',
   }))
 
-// The list endpoint isn't paginated (it returns every record), so search and paging stay client-side.
+// The list endpoint isn't paginated (it returns every record), so search, sorting and paging stay client-side.
 const useMasterTable = () => {
   const [allMasters, setAllMasters] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -20,6 +23,7 @@ const useMasterTable = () => {
 
   const [searchTerm, setSearchTerm] = useState('')
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 10 })
+  const [sortModel, setSortModel] = useState([]) // empty = newest first
 
   useEffect(() => {
     let active = true
@@ -73,12 +77,25 @@ const useMasterTable = () => {
     [reload]
   )
 
+  const deleteMaster = useCallback(
+    async (id) => {
+      await masterService.deleteMasterData(id)
+      await reload()
+    },
+    [reload]
+  )
+
   const handleSearchChange = useCallback((value) => {
     setPaginationModel((prev) => ({ ...prev, page: 0 }))
     setSearchTerm(value)
   }, [])
 
-  // Sr. No. follows the filtered order, so it's assigned after searching.
+  const handleSortModelChange = useCallback((model) => {
+    setPaginationModel((prev) => ({ ...prev, page: 0 }))
+    setSortModel(model)
+  }, [])
+
+  // Sr. No. follows the displayed order, so it's assigned after searching and sorting.
   const rows = useMemo(() => {
     const term = searchTerm.trim().toLowerCase()
     const matches = term
@@ -89,8 +106,19 @@ const useMasterTable = () => {
         )
       : allMasters
 
-    return matches.map((master, index) => ({ ...master, srNo: index + 1 }))
-  }, [allMasters, searchTerm])
+    const [sort] = sortModel
+    const sorted = sort
+      ? [...matches].sort((a, b) => {
+          const order = collator.compare(a[sort.field], b[sort.field])
+          return sort.sort === 'desc' ? -order : order
+        })
+      : matches
+
+    return sorted.map((master, index) => ({ ...master, srNo: index + 1 }))
+  }, [allMasters, searchTerm, sortModel])
+
+  // Deleting the only row on the last page would otherwise strand the grid on an empty page.
+  const lastPage = Math.max(0, Math.ceil(rows.length / paginationModel.pageSize) - 1)
 
   return {
     rows,
@@ -99,10 +127,14 @@ const useMasterTable = () => {
     error,
     searchTerm,
     onSearchChange: handleSearchChange,
-    paginationModel,
+    sortModel,
+    onSortModelChange: handleSortModelChange,
+    paginationModel:
+      paginationModel.page > lastPage ? { ...paginationModel, page: lastPage } : paginationModel,
     setPaginationModel,
     addMaster,
     updateMaster,
+    deleteMaster,
   }
 }
 
