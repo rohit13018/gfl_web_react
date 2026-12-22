@@ -8,10 +8,18 @@ const INITIAL_FILTERS = FILTER_KEYS.reduce((acc, key) => ({ ...acc, [key]: '' })
 
 const EMPTY_SUMMARY = { total: 0, active: 0, inactive: 0, new: 0 }
 
+const NEW_USER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+
+// A user is "new" when created within the last 7 days.
+const isNewUser = (user) => {
+  const created = new Date(user.createdAt).getTime()
+  return Number.isFinite(created) && Date.now() - created <= NEW_USER_WINDOW_MS
+}
+
 const CARD_PREDICATES = {
   active: (user) => user.status === 'Active',
   inactive: (user) => user.status === 'Inactive',
-  new: (user) => Boolean(user.isNew),
+  new: isNewUser,
 }
 
 // Multiselect fields hold arrays, but older records may be plain strings.

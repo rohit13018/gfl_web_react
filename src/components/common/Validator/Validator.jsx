@@ -91,6 +91,29 @@ const runValidation = (value, type, required, min, max, numberField, validatePat
   return ''
 }
 
+const isAllOption = (option) => String(option?.value ?? '').trim().toLowerCase() === 'all'
+
+// Multi-select "All" handling: a backend-provided "All" option acts as select-everything.
+// Picking it selects every option, clearing it clears everything, and unpicking any other
+// option drops it. A value holding only "All" (e.g. a saved record) shows every option selected.
+const expandAll = (value, options) =>
+  value.some(isAllOption) && options.some(isAllOption) ? options : value
+
+const resolveAllSelection = (prev, next, options) => {
+  const allOption = options.find(isAllOption)
+  if (!allOption) return next
+
+  const wasAll = prev.some(isAllOption)
+  const isAll = next.some(isAllOption)
+  const others = options.filter((option) => !isAllOption(option))
+
+  if (isAll && !wasAll) return options
+  if (!isAll && wasAll) return []
+  const selectedOthers = next.filter((option) => !isAllOption(option))
+  if (selectedOthers.length === others.length && others.length) return options
+  return selectedOthers
+}
+
 const Validator = forwardRef(function Validator(
   {
     type = 'text',
@@ -210,16 +233,19 @@ const Validator = forwardRef(function Validator(
         disableCloseOnSelect
         readOnly={readOnly}
         options={options}
-        value={value ?? []}
+        value={expandAll(value ?? [], options)}
         getOptionLabel={(option) => option.label ?? ''}
         isOptionEqualToValue={(option, val) => option.value === val.value}
-        onChange={(_e, nextValue) => {
+        onChange={(_e, picked) => {
+          const nextValue = resolveAllSelection(expandAll(value ?? [], options), picked, options)
           onChange(nextValue)
           handleValueChange(nextValue)
         }}
         onBlur={handleBlur}
         renderValue={(selected) => {
-          const text = selected.map((option) => option.label).join(', ')
+          const text = (selected.find(isAllOption) ? [selected.find(isAllOption)] : selected)
+            .map((option) => option.label)
+            .join(', ')
           return (
             <Box component="span" title={text} sx={selectedTextSx}>
               {text}
