@@ -38,6 +38,22 @@ const fetchUsers = async (params = {}) => {
   }
 }
 
+// Fetches every page from the API (it caps pageSize at 50) and returns all rows combined.
+const fetchAllUsers = async (params = {}, pageSize = 50) => {
+  const first = await fetchUsers({ ...params, page: 1, pageSize })
+  const totalPages = first.pagination.totalPages ?? 1
+
+  if (totalPages <= 1) return first.rows
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      fetchUsers({ ...params, page: i + 2, pageSize }).then((res) => res.rows)
+    )
+  )
+
+  return [...first.rows, ...rest.flat()]
+}
+
 // Normalizes count-summary into the shape the dashboard summary cards use.
 const fetchUserCountSummary = async () => {
   const res = await apiService.get(`${BASE}/count-summary`)
@@ -70,6 +86,7 @@ const deleteUser = (id) => apiService.delete(`${BASE}/${id}`)
 
 const userService = {
   fetchUsers,
+  fetchAllUsers,
   fetchUserCountSummary,
   fetchUser,
   createUser,

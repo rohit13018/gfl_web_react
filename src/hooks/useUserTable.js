@@ -31,14 +31,9 @@ const uniqueOptions = (rows, key) =>
 const matchesFilter = (value, filterValue) =>
   !filterValue || toValueList(value).includes(filterValue)
 
-// Client-side search/filter/pagination over the first 50 rows (API max); move to server-side paging once rows exceed 50.
-const MAX_CLIENT_ROWS = 50
-
+// Search/filter/pagination run client-side, so load every page the API exposes (max 50 per request).
 const fetchTableData = () =>
-  Promise.all([
-    userService.fetchUsers({ page: 1, pageSize: MAX_CLIENT_ROWS }),
-    userService.fetchUserCountSummary(),
-  ])
+  Promise.all([userService.fetchAllUsers(), userService.fetchUserCountSummary()])
 
 const useUserTable = () => {
   const [allUsers, setAllUsers] = useState([])
@@ -54,7 +49,7 @@ const useUserTable = () => {
     let active = true
 
     fetchTableData()
-      .then(([{ rows }, countSummary]) => {
+      .then(([rows, countSummary]) => {
         if (!active) return
         setAllUsers(rows)
         setSummary(countSummary)
@@ -76,7 +71,7 @@ const useUserTable = () => {
     setIsLoading(true)
     setError('')
     try {
-      const [{ rows }, countSummary] = await fetchTableData()
+      const [rows, countSummary] = await fetchTableData()
       setAllUsers(rows)
       setSummary(countSummary)
     } catch {
