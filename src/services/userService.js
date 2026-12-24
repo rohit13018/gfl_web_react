@@ -38,12 +38,17 @@ const fetchUsers = async (params = {}) => {
   }
 }
 
-// Fetches every page from the API (it caps pageSize at 50) and returns all rows combined.
+// Server pages can overlap when the sort isn't stable, which would yield duplicate row ids.
+const dedupeById = (rows) => [...new Map(rows.map((row) => [row._id ?? row.id, row])).values()]
+
+// Fetches every page from the API (the API serves at most 10 per page regardless of pageSize) and returns all rows combined.
 const fetchAllUsers = async (params = {}, pageSize = 50) => {
+  // Sort on a unique field: createdAt has many ties (bulk imports), which made pages overlap and drop records.
+  params = { sortBy: 'email', sortOrder: 'asc', ...params }
   const first = await fetchUsers({ ...params, page: 1, pageSize })
   const totalPages = first.pagination.totalPages ?? 1
 
-  if (totalPages <= 1) return first.rows
+  if (totalPages <= 1) return dedupeById(first.rows)
 
   const rest = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, i) =>
@@ -51,7 +56,11 @@ const fetchAllUsers = async (params = {}, pageSize = 50) => {
     )
   )
 
-  return [...first.rows, ...rest.flat()]
+  const rows = dedupeById([...first.rows, ...rest.flat()])
+  if (rows.length < first.pagination.totalRecords) {
+    console.warn(`fetchAllUsers: got ${rows.length} unique users, API reports ${first.pagination.totalRecords}`)
+  }
+  return rows
 }
 
 // Normalizes count-summary into the shape the dashboard summary cards use.

@@ -104,6 +104,10 @@ const UserTableToolbar = ({
             value={filters[key]}
             onChange={(event) => onFilterChange(key, event.target.value)}
             sx={selectSx}
+            slotProps={{
+              inputLabel: { shrink: true },
+              select: { displayEmpty: true, renderValue: (value) => value || 'All' },
+            }}
           >
             <MenuItem value="">All</MenuItem>
             {filterOptions[key].map((option) => (

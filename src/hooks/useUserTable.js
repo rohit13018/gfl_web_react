@@ -6,8 +6,6 @@ const FILTER_KEYS = ['business', 'company', 'location', 'plant']
 // `card` is the selected summary card ('' | 'active' | 'inactive' | 'new'), applied alongside the dropdown filters.
 const INITIAL_FILTERS = FILTER_KEYS.reduce((acc, key) => ({ ...acc, [key]: '' }), { card: '' })
 
-const EMPTY_SUMMARY = { total: 0, active: 0, inactive: 0, new: 0 }
-
 const NEW_USER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 
 // A user is "new" when created within the last 7 days.
@@ -25,19 +23,42 @@ const CARD_PREDICATES = {
 // Multiselect fields hold arrays, but older records may be plain strings.
 const toValueList = (value) => (Array.isArray(value) ? value : [value])
 
-const uniqueOptions = (rows, key) =>
-  [...new Set(rows.flatMap((row) => toValueList(row[key])))].filter(Boolean).sort()
+// Matches the placeholder values "All" and "All(Region)".
+const ALL_VALUE = /^all(\s*\(region\))?$/i
+
+// The dropdowns already have their own "All" reset item, so literal "All" / "All(Region)" values in the data are left out.
+// Values are trimmed and compared case-insensitively so near-duplicates collapse to one option.
+const uniqueOptions = (rows, key) => {
+  const seen = new Map()
+
+  rows.flatMap((row) => toValueList(row[key])).forEach((value) => {
+    const label = typeof value === 'string' ? value.trim() : value
+    if (!label || ALL_VALUE.test(String(label).trim())) return
+    const id = String(label).toLowerCase()
+    if (!seen.has(id)) seen.set(id, label)
+  })
+
+  return [...seen.values()].sort()
+}
+
+const normalize = (value) => String(value ?? '').trim().toLowerCase()
 
 const matchesFilter = (value, filterValue) =>
-  !filterValue || toValueList(value).includes(filterValue)
+  !filterValue || toValueList(value).some((item) => normalize(item) === normalize(filterValue))
 
 // Search/filter/pagination run client-side, so load every page the API exposes (max 50 per request).
-const fetchTableData = () =>
-  Promise.all([userService.fetchAllUsers(), userService.fetchUserCountSummary()])
+const fetchTableData = () => userService.fetchAllUsers()
+
+// Tile counts come from the same rows the grid filters, so a tile always matches what clicking it shows.
+const summarize = (users) => ({
+  total: users.length,
+  active: users.filter(CARD_PREDICATES.active).length,
+  inactive: users.filter(CARD_PREDICATES.inactive).length,
+  new: users.filter(CARD_PREDICATES.new).length,
+})
 
 const useUserTable = () => {
   const [allUsers, setAllUsers] = useState([])
-  const [summary, setSummary] = useState(EMPTY_SUMMARY)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -49,10 +70,8 @@ const useUserTable = () => {
     let active = true
 
     fetchTableData()
-      .then(([rows, countSummary]) => {
-        if (!active) return
-        setAllUsers(rows)
-        setSummary(countSummary)
+      .then((rows) => {
+        if (active) setAllUsers(rows)
       })
       .catch(() => {
         if (active) setError('Unable to load users. Please try again later.')
@@ -71,9 +90,7 @@ const useUserTable = () => {
     setIsLoading(true)
     setError('')
     try {
-      const [rows, countSummary] = await fetchTableData()
-      setAllUsers(rows)
-      setSummary(countSummary)
+      setAllUsers(await fetchTableData())
     } catch {
       setError('Unable to load users. Please try again later.')
     } finally {
@@ -134,6 +151,8 @@ const useUserTable = () => {
     }),
     [allUsers]
   )
+
+  const summary = useMemo(() => summarize(allUsers), [allUsers])
 
   const rows = useMemo(() => {
     const term = searchTerm.trim().toLowerCase()
